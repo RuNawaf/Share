@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>File share</title>
+<style>
+  :root {
+    --bg: #0f1115;
+    --card: #171a21;
+    --border: #2a2e38;
+    --text: #e8e9ec;
+    --muted: #8b909c;
+    --accent: #4f8cff;
+    --danger: #ff6b6b;
+    --success: #4fd18b;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 3rem 1.5rem;
+  }
+  .wrap { width: 100%; max-width: 520px; }
+  h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px; }
+  .sub { color: var(--muted); font-size: 14px; margin: 0 0 28px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 16px;
+  }
+  label { display: block; font-size: 13px; color: var(--muted); margin: 0 0 6px; }
+  input[type=text], input[type=password] {
+    width: 100%;
+    background: #0f1115;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    color: var(--text);
+    padding: 10px 12px;
+    font-size: 14px;
+    margin-bottom: 14px;
+  }
+  input:focus { outline: none; border-color: var(--accent); }
+  .row { display: flex; gap: 12px; }
+  .row > div { flex: 1; }
+  .checkbox-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; font-size: 13px; color: var(--muted); }
+  .dropzone {
+    border: 1.5px dashed var(--border);
+    border-radius: 10px;
+    padding: 32px 16px;
+    text-align: center;
+    cursor: pointer;
+    transition: border-color 0.15s;
+  }
+  .dropzone:hover, .dropzone.drag { border-color: var(--accent); }
+  .dropzone p { margin: 8px 0 0; font-size: 14px; color: var(--muted); }
+  button {
+    width: 100%;
+    background: var(--accent);
+    color: #fff;
+    border: none;
+    border-radius: 8px;
+    padding: 11px;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    margin-top: 4px;
+  }
+  button:disabled { opacity: 0.5; cursor: not-allowed; }
+  .msg { font-size: 13px; margin-top: 12px; padding: 10px 12px; border-radius: 8px; display: none; }
+  .msg.error { background: rgba(255,107,107,0.1); color: var(--danger); display: block; }
+  .msg.success { background: rgba(79,209,139,0.1); color: var(--success); display: block; }
+  .link-box {
+    background: #0f1115;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    font-family: monospace;
+    font-size: 12px;
+    word-break: break-all;
+    margin-top: 8px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+  }
+  .link-box a { color: var(--accent); text-decoration: none; overflow: hidden; text-overflow: ellipsis; }
+  .copy-btn {
+    width: auto;
+    flex-shrink: 0;
+    background: var(--border);
+    padding: 6px 10px;
+    font-size: 11px;
+    margin: 0;
+  }
+  .file-list { font-size: 13px; }
+  .file-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 1px solid var(--border); }
+  .file-row:last-child { border-bottom: none; }
+  .file-name { color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 260px; }
+  .hint { font-size: 12px; color: var(--muted); margin-top: 4px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>File share</h1>
+  <p class="sub">Uploads push files into your GitHub repo. Anyone with the link can view or download them.</p>
+
+  <div class="card">
+    <label for="owner">GitHub username</label>
+    <input type="text" id="owner" placeholder="e.g. runawaf" />
+
+    <div class="row">
+      <div>
+        <label for="repo">Repository</label>
+        <input type="text" id="repo" placeholder="e.g. file-share" />
+      </div>
+      <div>
+        <label for="branch">Branch</label>
+        <input type="text" id="branch" placeholder="main" value="main" />
+      </div>
+    </div>
+
+    <label for="token">Personal access token</label>
+    <input type="password" id="token" placeholder="github_pat_..." />
+    <div class="checkbox-row">
+      <input type="checkbox" id="remember" style="width:auto;margin:0;" />
+      <label for="remember" style="margin:0;">Remember these settings on this device</label>
+    </div>
+    <p class="hint">Only stored in this browser. Never share this page's URL with the token filled in.</p>
+  </div>
+
+  <div class="card">
+    <div class="dropzone" id="dropzone">
+      <div>Drop a file here or click to choose</div>
+      <p>Files over ~20MB may fail via this method</p>
+    </div>
+    <input type="file" id="file-input" style="display:none;" />
+    <div id="msg" class="msg"></div>
+  </div>
+
+  <div class="card" id="history-card" style="display:none;">
+    <label style="margin-bottom:10px;">Uploaded this session</label>
+    <div class="file-list" id="history"></div>
+  </div>
+</div>
+
+<script>
+const ownerEl = document.getElementById('owner');
+const repoEl = document.getElementById('repo');
+const branchEl = document.getElementById('branch');
+const tokenEl = document.getElementById('token');
+const rememberEl = document.getElementById('remember');
+const dropzone = document.getElementById('dropzone');
+const fileInput = document.getElementById('file-input');
+const msg = document.getElementById('msg');
+const historyCard = document.getElementById('history-card');
+const history = document.getElementById('history');
+
+const SAVED_KEYS = ['owner', 'repo', 'branch'];
+SAVED_KEYS.forEach(k => {
+  const v = localStorage.getItem('fs_' + k);
+  if (v) document.getElementById(k).value = v;
+});
+if (localStorage.getItem('fs_remember') === '1') {
+  rememberEl.checked = true;
+  const t = localStorage.getItem('fs_token');
+  if (t) tokenEl.value = t;
+}
+
+function persistIfChecked() {
+  if (rememberEl.checked) {
+    SAVED_KEYS.forEach(k => localStorage.setItem('fs_' + k, document.getElementById(k).value));
+    localStorage.setItem('fs_token', tokenEl.value);
+    localStorage.setItem('fs_remember', '1');
+  } else {
+    SAVED_KEYS.forEach(k => localStorage.removeItem('fs_' + k));
+    localStorage.removeItem('fs_token');
+    localStorage.removeItem('fs_remember');
+  }
+}
+
+dropzone.addEventListener('click', () => fileInput.click());
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('drag'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('drag'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault();
+  dropzone.classList.remove('drag');
+  if (e.dataTransfer.files.length) uploadFile(e.dataTransfer.files[0]);
+});
+fileInput.addEventListener('change', e => {
+  if (e.target.files.length) uploadFile(e.target.files[0]);
+});
+
+function showMsg(text, type) {
+  msg.textContent = text;
+  msg.className = 'msg ' + type;
+}
+
+function sanitize(name) {
+  return name.replace(/[^a-zA-Z0-9._-]/g, '_');
+}
+
+async function uploadFile(file) {
+  const owner = ownerEl.value.trim();
+  const repo = repoEl.value.trim();
+  const branch = branchEl.value.trim() || 'main';
+  const token = tokenEl.value.trim();
+
+  if (!owner || !repo || !token) {
+    showMsg('Fill in username, repo, and token first.', 'error');
+    return;
+  }
+  persistIfChecked();
+
+  showMsg('Uploading...', 'success');
+
+  try {
+    const base64 = await new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onload = () => resolve(reader.result.split(',')[1]);
+      reader.onerror = () => reject(new Error('read failed'));
+      reader.readAsDataURL(file);
+    });
+
+    const path = 'files/' + Date.now() + '-' + sanitize(file.name);
+    const res = await fetch(
+      `https://api.github.com/repos/${owner}/${repo}/contents/${path}`,
+      {
+        method: 'PUT',
+        headers: {
+          'Authorization': 'Bearer ' + token,
+          'Accept': 'application/vnd.github+json'
+        },
+        body: JSON.stringify({
+          message: 'Add ' + file.name,
+          content: base64,
+          branch: branch
+        })
+      }
+    );
+
+    if (!res.ok) {
+      const errBody = await res.json().catch(() => ({}));
+      throw new Error(errBody.message || ('HTTP ' + res.status));
+    }
+
+    const rawUrl = `https://raw.githubusercontent.com/${owner}/${repo}/${branch}/${path}`;
+    const pagesUrl = `https://${owner}.github.io/${repo}/${path}`;
+
+    showMsg('Uploaded. Link works immediately below; the Pages link may take a minute to build.', 'success');
+    addHistoryRow(file.name, rawUrl, pagesUrl);
+  } catch (err) {
+    showMsg('Upload failed: ' + err.message, 'error');
+  }
+}
+
+function addHistoryRow(name, rawUrl, pagesUrl) {
+  historyCard.style.display = 'block';
+  const row = document.createElement('div');
+  row.innerHTML = `
+    <div class="file-row">
+      <span class="file-name" title="${name}">${name}</span>
+    </div>
+    <div class="link-box">
+      <a href="${rawUrl}" target="_blank">${rawUrl}</a>
+      <button class="copy-btn" type="button">Copy</button>
+    </div>
+    <div class="link-box">
+      <a href="${pagesUrl}" target="_blank">${pagesUrl}</a>
+      <button class="copy-btn" type="button">Copy</button>
+    </div>
+  `;
+  row.querySelectorAll('.copy-btn').forEach((btn, i) => {
+    btn.addEventListener('click', () => {
+      const url = i === 0 ? rawUrl : pagesUrl;
+      navigator.clipboard.writeText(url).catch(() => {});
+      btn.textContent = 'Copied';
+      setTimeout(() => (btn.textContent = 'Copy'), 1200);
+    });
+  });
+  history.prepend(row);
+}
+</script>
+</body>
+</html>
